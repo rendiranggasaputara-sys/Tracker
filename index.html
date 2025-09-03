@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pomodoro Tracker</title>
+  <meta name="description" content="Pomodoro Tracker sederhana: fokus 25 menit, istirahat singkat & panjang, statistik harian, dan pengaturan yang tersimpan." />
+  <meta name="color-scheme" content="light dark">
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a33;
+      --panel-2: #0e162d;
+      --txt: #e6e8ee;
+      --muted: #a7b0c3;
+      --accent: #7c8cff;
+      --accent-2: #5ee1a5;
+      --danger: #ff6b6b;
+      --shadow: 0 20px 40px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f7f8fc;
+        --panel: #ffffff;
+        --panel-2: #f1f4fb;
+        --txt: #0d1220;
+        --muted: #5b6477;
+        --accent: #4f46e5;
+        --accent-2: #059669;
+        --danger: #dc2626;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--txt);
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(124,140,255,.25), transparent 60%),
+                  radial-gradient(1000px 600px at 120% 120%, rgba(94,225,165,.2), transparent 60%),
+                  var(--bg);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(960px, 100%);
+      display: grid;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: clamp(22px, 2.5vw, 28px);
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .modes { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      appearance: none; border: 1px solid rgba(255,255,255,.12);
+      background: transparent; color: var(--txt);
+      padding: 10px 14px; border-radius: 999px; cursor: pointer;
+      font-weight: 600; letter-spacing: .2px;
+    }
+    .tab[aria-selected="true"] { background: var(--accent); border-color: transparent; color: white; }
+
+    .timer {
+      display: grid;
+      gap: 20px;
+      justify-items: center;
+      text-align: center;
+      padding: 10px 0 6px;
+    }
+    .time {
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(40px, 12vw, 120px);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 2px;
+    }
+    .sub { color: var(--muted); font-weight: 600; }
+
+    .progress-wrap { width: 100%; }
+    .progress {
+      height: 10px; width: 100%; border-radius: 999px; background: rgba(255,255,255,.08);
+      overflow: hidden; border: 1px solid rgba(255,255,255,.1);
+    }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      appearance: none; border: none; cursor: pointer;
+      padding: 14px 18px; border-radius: 12px; font-weight: 800;
+      background: #222a4d; color: var(--txt); border: 1px solid rgba(255,255,255,.12);
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .stats-row { display: flex; gap: 16px; flex-wrap: wrap; }
+    .stat {
+      flex: 1 1 160px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px; padding: 12px;
+    }
+    .stat h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    .stat .value { font-size: 22px; font-weight: 800; }
+
+    details.settings summary {
+      cursor: pointer; list-style: none; user-select: none;
+      font-weight: 800; margin-bottom: 12px;
+    }
+    details.settings summary::-webkit-details-marker { display:none; }
+    .settings-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    }
+    @media (max-width: 560px) { .settings-grid { grid-template-columns: 1fr; } }
+
+    label { display: grid; gap: 6px; font-weight: 600; }
+    input[type="number"] {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: var(--txt);
+    }
+    input[type="checkbox"] { transform: scale(1.2); }
+
+    .footer { text-align: center; color: var(--muted); font-size: 12px; }
+    .sr-only{ position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Pomodoro Tracker">
+    <header class="header">
+      <div class="title">🍅 Pomodoro Tracker</div>
+      <div class="sub" id="todayLabel"></div>
+    </header>
+
+    <section class="card">
+      <div class="modes" role="tablist" aria-label="Pilih mode">
+        <button class="tab" role="tab" id="tab-pomo" aria-selected="true" data-mode="pomodoro">Fokus</button>
+        <button class="tab" role="tab" id="tab-short" aria-selected="false" data-mode="short">Istirahat Singkat</button>
+        <button class="tab" role="tab" id="tab-long" aria-selected="false" data-mode="long">Istirahat Panjang</button>
+      </div>
+
+      <div class="timer">
+        <div class="time" id="time">25:00</div>
+        <div class="sub" id="roundInfo">Siklus 0 · target 4</div>
+        <div class="progress-wrap"><div class="progress"><div class="bar" id="progressBar"></div></div></div>
+        <div class="controls" aria-label="Kontrol">
+          <button class="btn primary" id="btnStart">Mulai</button>
+          <button class="btn" id="btnPause" disabled>Jeda</button>
+          <button class="btn ghost" id="btnReset" disabled>Reset</button>
+          <button class="btn ghost" id="btnSkip" disabled>Lewati</button>
+        </div>
+        <div class="sub">Tekan <kbd>Space</kbd> untuk mulai/jeda</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h3 style="margin:0 0 12px;">Statistik</h3>
+        <div class="stats-row">
+          <div class="stat">
+            <h4>Pomodoro Selesai (Hari ini)</h4>
+            <div class="value" id="statsToday">0</div>
+          </div>
+          <div class="stat">
+            <h4>Total Menit Fokus (Hari ini)</h4>
+            <div class="value" id="statsMinutes">0</div>
+          </div>
+          <div class="stat">
+            <h4>Rata-rata Durasi Fokus</h4>
+            <div class="value" id="statsAvg">0 mnt</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <details class="settings" open>
+          <summary>⚙️ Pengaturan</summary>
+          <div class="settings-grid">
+            <label>Durasi Fokus (menit)
+              <input type="number" min="1" max="120" step="1" id="inpPomo" />
+            </label>
+            <label>Istirahat Singkat (menit)
+              <input type="number" min="1" max="60" step="1" id="inpShort" />
+            </label>
+            <label>Istirahat Panjang (menit)
+              <input type="number" min="1" max="60" step="1" id="inpLong" />
+            </label>
+            <label>Interval Istirahat Panjang (setiap N fokus)
+              <input type="number" min="2" max="12" step="1" id="inpInterval" />
+            </label>
+            <label style="align-items:center; grid-template-columns: auto 1fr; gap:10px;">
+              <input type="checkbox" id="chkAutoBreak" /> Mulai otomatis saat masuk istirahat
+            </label>
+            <label style="align-items:center; grid-template-columns: auto 1fr; gap:10px;">
+              <input type="checkbox" id="chkAutoPomo" /> Mulai otomatis saat kembali fokus
+            </label>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:10px;">
+            <button class="btn" id="btnSaveSettings">Simpan</button>
+            <button class="btn ghost" id="btnDefaultSettings">Default</button>
+            <button class="btn ghost" id="btnNotify">Uji Notifikasi</button>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <footer class="footer">Data disimpan lokal di browser kamu. Notifikasi memerlukan izin.</footer>
+  </div>
+
+  <div id="ariaLive" class="sr-only" aria-live="polite"></div>
+
+  <script>
+    // ====== Utilities ======
+    const $ = (s, el=document)=>el.querySelector(s);
+    const $$ = (s, el=document)=>Array.from(el.querySelectorAll(s));
+    const pad = (n)=> String(n).padStart(2,'0');
+    const todayKey = ()=> new Date().toISOString().slice(0,10); // YYYY-MM-DD
+
+    // ====== Defaults & State ======
+    const DEFAULTS = {
+      durations: { pomodoro: 25, short: 5, long: 15 }, // minutes
+      longBreakInterval: 4,
+      autoStartBreaks: true,
+      autoStartPomodoros: false,
+    };
+
+    let state = {
+      mode: 'pomodoro', // 'pomodoro' | 'short' | 'long'
+      isRunning: false,
+      remainingMs: DEFAULTS.durations.pomodoro * 60 * 1000,
+      endTime: null, // timestamp ms
+      cycleCount: 0, // completed pomodoros since last long break
+      stats: {}, // { 'YYYY-MM-DD': { completed: number, minutes: number, durations: number[] } }
+      settings: structuredClone(DEFAULTS),
+      lastTickSec: null,
+      intervalId: null,
+    };
+
+    // ====== Load/Save ======
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('pomo_state_v2') || 'null');
+        if (saved) {
+          state = Object.assign(state, saved);
+          // ensure settings defaults for new keys
+          state.settings = Object.assign(structuredClone(DEFAULTS), saved.settings || {});
+        }
+      } catch(e) { console.warn('Load err', e); }
+
+      // If there was a running timer, reconcile with actual time
+      if (state.endTime && state.isRunning) {
+        const delta = state.endTime - Date.now();
+        if (delta <= 0) {
+          completeInterval();
+        } else {
+          state.remainingMs = delta;
+          startTimer(true); // resume silently
+        }
+      } else {
+        // make sure display matches settings if no persisted remaining
+        const base = getModeMinutes(state.mode) * 60 * 1000;
+        if (!state.remainingMs || state.remainingMs > base) state.remainingMs = base;
+        updateUI();
+      }
+    }
+
+    function save() {
+      localStorage.setItem('pomo_state_v2', JSON.stringify({
+        mode: state.mode,
+        isRunning: state.isRunning,
+        remainingMs: state.remainingMs,
+        endTime: state.endTime,
+        cycleCount: state.cycleCount,
+        stats: state.stats,
+        settings: state.settings,
+      }));
+    }
+
+    // ====== Settings helpers ======
+    function getModeMinutes(mode) {
+      const d = state.settings.durations;
+      return mode === 'pomodoro' ? d.pomodoro : mode === 'short' ? d.short : d.long;
+    }
+
+    function applySettingsToInputs() {
+      $('#inpPomo').value = state.settings.durations.pomodoro;
+      $('#inpShort').value = state.settings.durations.short;
+      $('#inpLong').value = state.settings.durations.long;
+      $('#inpInterval').value = state.settings.longBreakInterval;
+      $('#chkAutoBreak').checked = state.settings.autoStartBreaks;
+      $('#chkAutoPomo').checked = state.settings.autoStartPomodoros;
+    }
+
+    function readSettingsFromInputs() {
+      const clamp = (v, min, max)=>Math.max(min, Math.min(max, v));
+      state.settings.durations.pomodoro = clamp(parseInt($('#inpPomo').value||25,10),1,120);
+      state.settings.durations.short = clamp(parseInt($('#inpShort').value||5,10),1,60);
+      state.settings.durations.long = clamp(parseInt($('#inpLong').value||15,10),1,60);
+      state.settings.longBreakInterval = clamp(parseInt($('#inpInterval').value||4,10),2,12);
+      state.settings.autoStartBreaks = $('#chkAutoBreak').checked;
+      state.settings.autoStartPomodoros = $('#chkAutoPomo').checked;
+    }
+
+    // ====== Timer core ======
+    function startTimer(resume=false) {
+      if (state.isRunning) return;
+      state.isRunning = true;
+      const now = Date.now();
+      if (!resume) {
+        // starting fresh from remainingMs
+        state.endTime = now + state.remainingMs;
+      }
+      state.lastTickSec = Math.floor(now/1000);
+      $('#btnStart').disabled = true;
+      $('#btnPause').disabled = false;
+      $('#btnReset').disabled = false;
+      $('#btnSkip').disabled = false;
+      tick();
+      state.intervalId = setInterval(tick, 250);
+      save();
+    }
+
+    function pauseTimer() {
+      if (!state.isRunning) return;
+      state.isRunning = false;
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+      state.remainingMs = Math.max(0, state.endTime - Date.now());
+      state.endTime = null;
+      $('#btnStart').disabled = false;
+      $('#btnPause').disabled = true;
+      $('#btnSkip').disabled = false;
+      $('#btnReset').disabled = false;
+      save();
+    }
+
+    function resetTimer() {
+      state.isRunning = false;
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+      state.remainingMs = getModeMinutes(state.mode) * 60 * 1000;
+      state.endTime = null;
+      $('#btnStart').disabled = false;
+      $('#btnPause').disabled = true;
+      $('#btnSkip').disabled = true;
+      $('#btnReset').disabled = true;
+      updateUI();
+      save();
+    }
+
+    function tick() {
+      const now = Date.now();
+      const rem = state.endTime - now;
+      state.remainingMs = Math.max(0, rem);
+      updateUI();
+      if (rem <= 0) {
+        clearInterval(state.intervalId);
+        state.intervalId = null;
+        state.isRunning = false;
+        completeInterval();
+      } else {
+        // minimize ARIA spam: announce each minute change
+        const sec = Math.floor(now/1000);
+        if (sec !== state.lastTickSec && (state.remainingMs % 60000) > 59000) {
+          $('#ariaLive').textContent = formatTime(state.remainingMs);
+        }
+        state.lastTickSec = sec;
+      }
+    }
+
+    function formatTime(ms) {
+      const totalSec = Math.ceil(ms/1000);
+      const m = Math.floor(totalSec/60);
+      const s = totalSec % 60;
+      return `${pad(m)}:${pad(s)}`;
+    }
+
+    function updateUI() {
+      $('#time').textContent = formatTime(state.remainingMs);
+      const total = getModeMinutes(state.mode) * 60 * 1000;
+      const pct = Math.min(100, Math.max(0, 100 * (1 - state.remainingMs / total)));
+      $('#progressBar').style.width = pct + '%';
+      const target = state.settings.longBreakInterval;
+      $('#roundInfo').textContent = `Siklus ${state.cycleCount} · target ${target}`;
+      $('#todayLabel').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', year:'numeric', month:'long', day:'numeric' });
+      updateStatsUI();
+      // tab states
+      $$('.tab').forEach(btn => btn.setAttribute('aria-selected', String(btn.dataset.mode===state.mode)));
+    }
+
+    function switchMode(newMode) {
+      state.mode = newMode;
+      state.isRunning = false;
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+      state.remainingMs = getModeMinutes(newMode) * 60 * 1000;
+      state.endTime = null;
+      $('#btnStart').disabled = false;
+      $('#btnPause').disabled = true;
+      $('#btnSkip').disabled = true;
+      $('#btnReset').disabled = true;
+      updateUI();
+      save();
+    }
+
+    // ====== Completion & Next interval ======
+    function completeInterval() {
+      // finalize stats if finishing a pomodoro
+      if (state.mode === 'pomodoro') {
+        state.cycleCount += 1;
+        const key = todayKey();
+        const minutes = getModeMinutes('pomodoro');
+        state.stats[key] = state.stats[key] || { completed: 0, minutes: 0, durations: [] };
+        state.stats[key].completed += 1;
+        state.stats[key].minutes += minutes;
+        state.stats[key].durations.push(minutes);
+      }
+      save();
+      chime();
+      notify(`${labelForMode(state.mode)} selesai`, nextLabelSuggestion());
+
+      // decide next mode
+      if (state.mode === 'pomodoro') {
+        const needLong = state.cycleCount % state.settings.longBreakInterval === 0;
+        const next = needLong ? 'long' : 'short';
+        switchMode(next);
+        if ((next !== 'pomodoro' && state.settings.autoStartBreaks) || (next==='pomodoro' && state.settings.autoStartPomodoros)) {
+          startTimer();
+        }
+      } else {
+        switchMode('pomodoro');
+        if (state.settings.autoStartPomodoros) startTimer();
+      }
+    }
+
+    function labelForMode(mode){
+      return mode==='pomodoro' ? 'Sesi fokus' : mode==='short' ? 'Istirahat singkat' : 'Istirahat panjang';
+    }
+
+    function nextLabelSuggestion(){
+      const next = state.mode==='pomodoro' ? 'Saatnya istirahat.' : 'Kembali fokus!';
+      return next;
+    }
+
+    // ====== Notifications & Sound ======
+    function requestNotify() {
+      if (!('Notification' in window)) return Promise.resolve('unsupported');
+      if (Notification.permission === 'granted') return Promise.resolve('granted');
+      if (Notification.permission === 'denied') return Promise.resolve('denied');
+      return Notification.requestPermission();
+    }
+
+    function notify(title, body) {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'granted') new Notification(title, { body });
+    }
+
+    function chime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 880; // A5
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        o.connect(g).connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 0.4);
+      } catch(e) {}
+    }
+
+    // ====== Stats UI ======
+    function updateStatsUI(){
+      const key = todayKey();
+      const st = state.stats[key] || { completed: 0, minutes: 0, durations: [] };
+      $('#statsToday').textContent = st.completed;
+      $('#statsMinutes').textContent = st.minutes;
+      const avg = st.durations.length ? (st.durations.reduce((a,b)=>a+b,0)/st.durations.length) : 0;
+      $('#statsAvg').textContent = (Math.round(avg*10)/10) + ' mnt';
+    }
+
+    // ====== Wire events ======
+    function wire() {
+      // Tabs
+      $$('.tab').forEach(btn => btn.addEventListener('click', ()=> switchMode(btn.dataset.mode)));
+
+      // Controls
+      $('#btnStart').addEventListener('click', ()=> startTimer());
+      $('#btnPause').addEventListener('click', ()=> pauseTimer());
+      $('#btnReset').addEventListener('click', ()=> resetTimer());
+      $('#btnSkip').addEventListener('click', ()=> completeInterval());
+
+      // Keyboard: Space toggles
+      window.addEventListener('keydown', (e)=>{
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          if (state.isRunning) pauseTimer(); else startTimer();
+        }
+      });
+
+      // Settings
+      $('#btnSaveSettings').addEventListener('click', ()=>{
+        readSettingsFromInputs();
+        // if mode is pomodoro and timer not running, reset remaining to new duration
+        if (!state.isRunning) {
+          state.remainingMs = getModeMinutes(state.mode) * 60 * 1000;
+          updateUI();
+        }
+        save();
+      });
+
+      $('#btnDefaultSettings').addEventListener('click', ()=>{
+        state.settings = structuredClone(DEFAULTS);
+        applySettingsToInputs();
+        if (!state.isRunning) {
+          state.remainingMs = getModeMinutes(state.mode) * 60 * 1000;
+          updateUI();
+        }
+        save();
+      });
+
+      $('#btnNotify').addEventListener('click', async ()=>{
+        const res = await requestNotify();
+        if (res === 'granted') notify('Notifikasi aktif', 'Kamu akan mendapat notifikasi saat waktu habis.');
+        if (res === 'denied') alert('Izin notifikasi ditolak. Kamu bisa mengubahnya di pengaturan browser.');
+      });
+
+      // Pause if tab hidden to save battery (but preserve accurate endTime)
+      document.addEventListener('visibilitychange', ()=>{
+        if (document.hidden && state.isRunning) {
+          // keep running, no action (we rely on endTime for accuracy)
+        }
+      });
+    }
+
+    // ====== Init ======
+    (function init(){
+      applySettingsToInputs();
+      wire();
+      load();
+      // Initialize today label
+      $('#todayLabel').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', year:'numeric', month:'long', day:'numeric' });
+    })();
+  </script>
+</body>
+</html>
